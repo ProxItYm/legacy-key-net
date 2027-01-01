@@ -1,0 +1,74 @@
+name: legacy-key-server
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '0 * * * *'
+concurrency:
+  group: legacy-key-server
+  cancel-in-progress: false
+permissions:
+  contents: read
+jobs:
+  serve:
+    runs-on: ubuntu-latest
+    timeout-minutes: 355
+    steps:
+      - name: Serve
+        env:
+          GH_TOKEN: ${{ secrets.GH_TOKEN }}
+          DB_GIST: 90d21085a270d255e8c98c2f8e28e40e
+          PTR_GIST: 8a3a677db0523373244a8f69fe45aad4
+        run: |
+          set -u
+          mkdir -p data
+          gh api /gists/$DB_GIST > /tmp/gist.json
+          jq -r '.files["keys.json"].content' /tmp/gist.json > data/keys.json
+          jq -r '.files["secrets.json"].content' /tmp/gist.json > data/secrets.json
+          export LEGACY_DATA_DIR="$PWD/data"
+          export TRUST_PROXY=1
+          node server.js > server.log 2>&1 &
+          echo $! > server.pid
+          curl -fsSL -o /tmp/cloudflared https://github.com/cloudflare/cloudflared/releases/latest/download/cloudflared-linux-amd64
+          chmod +x /tmp/cloudflared
+          URL=""
+          start_tunnel() {
+            rm -f /tmp/cf.log
+            /tmp/cloudflared tunnel --url http://127.0.0.1:8787 --no-autoupdate > /tmp/cf.log 2>&1 &
+            echo $! > /tmp/cf.pid
+            URL=""
+            for i in $(seq 1 60); do
+              sleep 0.5
+              URL=$(grep -oE 'https://[a-z0-9-]+\.trycloudflare\.com' /tmp/cf.log | head -1)
+              if [ -n "$URL" ]; then break; fi
+            done
+            if [ -n "$URL" ]; then
+              for i in $(seq 1 20); do
+                if curl -fsS --max-time 5 "$URL/health" >/dev/null 2>&1; then break; fi
+                sleep 1
+              done
+              gh api -X PATCH /gists/$PTR_GIST -f "files[server.txt][content]=$URL" > /dev/null
+              echo "published $URL"
+            else
+              echo "tunnel url not found"
+            fi
+          }
+          start_tunnel
+          LAST=""
+          END=$(( $(date +%s) + 345*60 ))
+          while [ "$(date +%s)" -lt $END ]; do
+            if ! curl -fsS --max-time 3 http://127.0.0.1:8787/health >/dev/null 2>&1; then
+              kill "$(cat server.pid)" 2>/dev/null
+              node server.js >> server.log 2>&1 &
+              echo $! > server.pid
+            fi
+            if ! kill -0 "$(cat /tmp/cf.pid)" 2>/dev/null; then
+              start_tunnel
+            fi
+            H=$(sha1sum data/keys.json | cut -d' ' -f1)
+            if [ "$H" != "$LAST" ]; then
+              if gh api -X PATCH /gists/$DB_GIST -f "files[keys.json][content]=$(cat data/keys.json)" >/dev/null; then LAST="$H"; fi
+            fi
+            sleep 8
+          done
+          kill "$(cat server.pid)" 2>/dev/null
+          kill "$(cat /tmp/cf.pid)" 2>/dev/null

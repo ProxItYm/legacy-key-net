@@ -1,0 +1,16 @@
+{
+  "name": "legacy-key-server",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Key auth server for Legacy RobRun Emulator",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "admin": "node admin.js",
+    "test": "node test.js",
+    "serve": "node server.js"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}

@@ -1,0 +1,357 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LEGACY — Key Server</title>
+<style>
+  :root {
+    --bg: #0b0b0d; --panel: #131316; --panel-2: #18181c; --line: #25252b; --line-soft: #1d1d22;
+    --text: #f1f1f3; --muted: #8b8b95; --dim: #5d5d68;
+    --accent: #3b7bff; --good: #46c97f; --bad: #f0645c; --warn: #e2b33c;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: var(--bg); color: var(--text); font-family: "Segoe UI", system-ui, -apple-system, sans-serif; font-size: 14px; }
+  body { min-height: 100vh; }
+  button, input, select { font: inherit; color: inherit; }
+  ::selection { background: rgba(59,123,255,.35); }
+  .shell { max-width: 1180px; margin: 0 auto; padding: 28px 24px 64px; }
+
+  header { display: flex; align-items: center; gap: 14px; padding-bottom: 22px; border-bottom: 1px solid var(--line-soft); }
+  .mark { font-weight: 800; letter-spacing: .08em; font-size: 22px; display: inline-flex; align-items: baseline; }
+  .mark i { display: inline-block; width: 7px; height: 7px; border-radius: 2px; background: var(--accent); margin-left: 4px; transform: translateY(-1px); }
+  .sub { color: var(--muted); font-size: 12px; letter-spacing: .16em; text-transform: uppercase; padding-left: 14px; border-left: 1px solid var(--line); line-height: 1.5; }
+  .spacer { flex: 1; }
+  .conn { display: flex; align-items: center; gap: 8px; color: var(--muted); font-size: 12px; }
+  .conn b { width: 7px; height: 7px; border-radius: 50%; background: var(--dim); display: inline-block; }
+  .conn.on b { background: var(--good); box-shadow: 0 0 0 3px rgba(70,201,127,.14); }
+  .conn.off b { background: var(--bad); }
+
+  .gate { margin: 56px auto 0; max-width: 420px; background: var(--panel); border: 1px solid var(--line); border-radius: 16px; padding: 28px; }
+  .gate h1 { margin: 0 0 6px; font-size: 19px; font-weight: 700; }
+  .gate p { margin: 0 0 20px; color: var(--muted); font-size: 13px; line-height: 1.5; }
+  .row { display: flex; gap: 10px; }
+
+  input[type=text], input[type=password], select {
+    width: 100%; background: var(--bg); border: 1px solid var(--line); border-radius: 9px; padding: 10px 12px; outline: none;
+    transition: border-color .15s ease, box-shadow .15s ease;
+  }
+  input:focus, select:focus { border-color: #3d5ea8; box-shadow: 0 0 0 3px rgba(59,123,255,.14); }
+  input::placeholder { color: var(--dim); }
+  select { appearance: none; background-image: linear-gradient(45deg, transparent 50%, var(--muted) 50%), linear-gradient(135deg, var(--muted) 50%, transparent 50%); background-position: calc(100% - 17px) 50%, calc(100% - 12px) 50%; background-size: 5px 5px, 5px 5px; background-repeat: no-repeat; padding-right: 30px; }
+
+  .btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; border: 1px solid var(--line); background: var(--panel-2); border-radius: 9px; padding: 10px 16px; cursor: pointer; white-space: nowrap; transition: background .15s ease, border-color .15s ease, color .15s ease, opacity .15s ease; }
+  .btn:hover { background: #202027; border-color: #34343d; }
+  .btn:active { transform: translateY(1px); }
+  .btn:disabled { opacity: .45; cursor: default; }
+  .btn.primary { background: var(--text); color: #0c0c0e; border-color: var(--text); font-weight: 600; }
+  .btn.primary:hover { background: #fff; }
+  .btn.ghost { background: transparent; border-color: transparent; color: var(--muted); padding: 6px 9px; border-radius: 7px; font-size: 12px; }
+  .btn.ghost:hover { color: var(--text); background: var(--panel-2); }
+  .btn.ghost.danger:hover { color: var(--bad); }
+  .btn:focus-visible, input:focus-visible, select:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+  main { display: none; }
+  main.on { display: block; }
+
+  .stats { display: grid; grid-template-columns: repeat(5, 1fr); gap: 12px; margin: 22px 0 18px; }
+  .stat { background: var(--panel); border: 1px solid var(--line-soft); border-radius: 12px; padding: 14px 16px; }
+  .stat .n { font-size: 26px; font-weight: 700; font-variant-numeric: tabular-nums; line-height: 1.1; }
+  .stat .l { color: var(--muted); font-size: 11px; text-transform: uppercase; letter-spacing: .13em; margin-top: 6px; }
+  .stat.good .n { color: var(--good); } .stat.bad .n { color: var(--bad); } .stat.warn .n { color: var(--warn); }
+
+  .create { display: grid; grid-template-columns: 170px 96px 1fr auto; gap: 10px; background: var(--panel); border: 1px solid var(--line-soft); border-radius: 12px; padding: 14px; align-items: center; margin-bottom: 18px; }
+  .create .lbl { position: absolute; visibility: hidden; }
+  .hint { color: var(--dim); font-size: 11.5px; margin: 0 0 22px 2px; }
+
+  .listbar { display: flex; gap: 10px; align-items: center; margin-bottom: 10px; }
+  .search { flex: 1; max-width: 320px; }
+  .tabs { display: flex; gap: 2px; background: var(--panel); border: 1px solid var(--line-soft); border-radius: 9px; padding: 3px; }
+  .tab { background: transparent; border: 0; padding: 6px 12px; border-radius: 6px; color: var(--muted); cursor: pointer; font-size: 12.5px; }
+  .tab:hover { color: var(--text); }
+  .tab.on { background: var(--panel-2); color: var(--text); }
+
+  .tablewrap { border: 1px solid var(--line-soft); border-radius: 12px; overflow: hidden; background: var(--panel); }
+  table { width: 100%; border-collapse: collapse; }
+  th { text-align: left; font-size: 11px; text-transform: uppercase; letter-spacing: .12em; color: var(--dim); font-weight: 600; padding: 11px 14px; border-bottom: 1px solid var(--line-soft); }
+  td { padding: 11px 14px; border-bottom: 1px solid var(--line-soft); vertical-align: middle; }
+  tr:last-child td { border-bottom: 0; }
+  tbody tr:hover { background: #16161a; }
+  .k { font-family: Consolas, "Cascadia Mono", ui-monospace, monospace; font-size: 13px; letter-spacing: .02em; white-space: nowrap; }
+  .note { color: var(--muted); max-width: 180px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .num { font-variant-numeric: tabular-nums; color: var(--muted); white-space: nowrap; }
+  .badge { display: inline-flex; align-items: center; gap: 6px; font-size: 11.5px; font-weight: 600; letter-spacing: .03em; padding: 3px 9px 3px 7px; border-radius: 20px; background: #1c1c21; color: var(--muted); }
+  .badge::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+  .badge.active { color: var(--good); background: rgba(70,201,127,.1); }
+  .badge.unused { color: var(--accent); background: rgba(59,123,255,.12); }
+  .badge.expired { color: var(--warn); background: rgba(226,179,60,.1); }
+  .badge.revoked { color: var(--bad); background: rgba(240,100,92,.1); }
+  .acts { display: flex; gap: 2px; justify-content: flex-end; }
+  .empty { padding: 42px 20px; text-align: center; color: var(--dim); }
+
+  .fresh { display: none; background: rgba(59,123,255,.08); border: 1px solid rgba(59,123,255,.28); border-radius: 12px; padding: 14px 16px; margin-bottom: 18px; }
+  .fresh.on { display: block; }
+  .fresh h3 { margin: 0 0 8px; font-size: 13px; font-weight: 600; color: #b9cdfc; }
+  .fresh pre { margin: 0 0 10px; padding: 10px 12px; background: #0b0b0d; border: 1px solid var(--line-soft); border-radius: 8px; font-family: Consolas, ui-monospace, monospace; font-size: 13px; line-height: 1.65; white-space: pre-wrap; word-break: break-all; }
+  .toast { position: fixed; bottom: 22px; left: 50%; transform: translateX(-50%) translateY(12px); background: #1e1e24; border: 1px solid var(--line); padding: 9px 16px; border-radius: 9px; font-size: 13px; opacity: 0; pointer-events: none; transition: opacity .18s ease, transform .18s ease; }
+  .toast.on { opacity: 1; transform: translateX(-50%); }
+
+  @media (max-width: 860px) {
+    .stats { grid-template-columns: repeat(2, 1fr); }
+    .create { grid-template-columns: 1fr 1fr; }
+    .create .notein { grid-column: 1 / -1; }
+    .create .btn.primary { grid-column: 1 / -1; }
+    .tablewrap { overflow-x: auto; }
+    table { min-width: 760px; }
+    .sub { display: none; }
+  }
+</style>
+</head>
+<body>
+<div class="shell">
+  <header>
+    <span class="mark">LEGACY<i></i></span>
+    <span class="sub">Key Server</span>
+    <span class="spacer"></span>
+    <span class="conn" id="conn"><b></b><span>Not connected</span></span>
+    <button class="btn ghost" id="signout" style="display:none">Lock</button>
+  </header>
+
+  <div class="gate" id="gate">
+    <h1>Admin access</h1>
+    <p>Paste the admin secret printed by the key server on startup.</p>
+    <div class="row">
+      <input type="password" id="secret" placeholder="Admin secret" autocomplete="off">
+      <button class="btn primary" id="unlock">Unlock</button>
+    </div>
+  </div>
+
+  <main id="main">
+    <div class="stats">
+      <div class="stat"><div class="n" id="s-total">0</div><div class="l">Total</div></div>
+      <div class="stat"><div class="n" id="s-unused">0</div><div class="l">Unused</div></div>
+      <div class="stat good"><div class="n" id="s-active">0</div><div class="l">Active</div></div>
+      <div class="stat warn"><div class="n" id="s-expired">0</div><div class="l">Expired</div></div>
+      <div class="stat bad"><div class="n" id="s-revoked">0</div><div class="l">Revoked</div></div>
+    </div>
+
+    <div class="create">
+      <label><span class="lbl">Duration</span>
+        <select id="f-days">
+          <option value="1d">1 Day</option>
+          <option value="5d">5 Days</option>
+          <option value="1m" selected>1 Month</option>
+          <option value="3m">3 Months</option>
+          <option value="6m">6 Months</option>
+          <option value="lifetime">Lifetime</option>
+        </select>
+      </label>
+      <label><span class="lbl">Count</span><input type="text" id="f-count" value="1" inputmode="numeric"></label>
+      <label class="notein"><span class="lbl">Note</span><input type="text" id="f-note" placeholder="Note  (who it is for, optional)" maxlength="120"></label>
+      <button class="btn primary" id="f-create">Generate key</button>
+    </div>
+    <p class="hint">Time only starts counting on first activation. One key locks to one PC; use Reset to move it.</p>
+
+    <div class="fresh" id="fresh">
+      <h3 id="fresh-title">New key</h3>
+      <pre id="fresh-keys"></pre>
+      <button class="btn" id="fresh-copy">Copy</button>
+    </div>
+
+    <div class="listbar">
+      <input type="text" class="search" id="q" placeholder="Search key, note or device id">
+      <div class="tabs" id="tabs">
+        <button class="tab on" data-st="">All</button>
+        <button class="tab" data-st="active">Active</button>
+        <button class="tab" data-st="unused">Unused</button>
+        <button class="tab" data-st="expired">Expired</button>
+        <button class="tab" data-st="revoked">Revoked</button>
+      </div>
+      <span class="spacer"></span>
+      <button class="btn ghost" id="reload">Refresh</button>
+    </div>
+
+    <div class="tablewrap">
+      <table>
+        <thead><tr><th>Key</th><th>State</th><th>Note</th><th>Duration</th><th>Device</th><th>Expires</th><th style="text-align:right">Actions</th></tr></thead>
+        <tbody id="rows"></tbody>
+      </table>
+      <div class="empty" id="empty" style="display:none">No keys here yet.</div>
+    </div>
+  </main>
+</div>
+<div class="toast" id="toast"></div>
+
+<script>
+(function () {
+  'use strict';
+  const $ = (id) => document.getElementById(id);
+  const store = {
+    get secret() { return localStorage.getItem('legacy_admin_secret') || ''; },
+    set secret(v) { localStorage.setItem('legacy_admin_secret', v); }
+  };
+  let state = { keys: [], status: '', q: '', timer: null };
+
+  function toast(msg) {
+    const t = $('toast'); t.textContent = msg; t.classList.add('on');
+    clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove('on'), 1800);
+  }
+  async function api(path, opts) {
+    opts = opts || {};
+    const headers = Object.assign({ 'x-admin-secret': store.secret }, opts.body ? { 'content-type': 'application/json' } : {});
+    const res = await fetch(path, { method: opts.method || 'GET', headers, body: opts.body ? JSON.stringify(opts.body) : undefined });
+    let data = null;
+    try { data = await res.json(); } catch (e) { data = { ok: false, message: 'Bad response' }; }
+    if (res.status === 401 && path.indexOf('/api/admin/') === 0) { locked('Admin secret is wrong.'); throw new Error('unauthorized'); }
+    if (!res.ok || !data.ok) throw new Error(data.message || data.code || 'Request failed');
+    return data;
+  }
+
+  function setConn(ok, label) {
+    const c = $('conn'); c.className = 'conn ' + (ok ? 'on' : 'off');
+    c.querySelector('span').textContent = label || (ok ? 'Connected' : 'Server unreachable');
+  }
+  function locked(msg) {
+    store.secret = '';
+    $('main').classList.remove('on');
+    $('gate').style.display = 'block';
+    $('signout').style.display = 'none';
+    if (msg) toast(msg);
+  }
+
+  function fmtDate(ms) {
+    if (!ms) return '—';
+    const d = new Date(ms);
+    const p = (n) => String(n).padStart(2, '0');
+    return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()) + ' ' + p(d.getHours()) + ':' + p(d.getMinutes());
+  }
+  const TYPE_LABELS = { 0: 'Lifetime', 1: '1 Day', 5: '5 Days', 30: '1 Month', 90: '3 Months', 180: '6 Months' };
+  function fmtDur(days) { return TYPE_LABELS[days] || (days + ' days'); }
+  function shortHwid(h) { return h ? h.slice(0, 9) + '…' + h.slice(-4) : '—'; }
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
+
+  function render() {
+    const rows = $('rows'); const empty = $('empty');
+    if (!state.keys.length) { rows.innerHTML = ''; empty.style.display = 'block'; empty.textContent = state.q || state.status ? 'No keys match that filter.' : 'No keys yet. Generate one above.'; return; }
+    empty.style.display = 'none';
+    rows.innerHTML = state.keys.map((k) => {
+      const hw = k.hwid ? '<span class="k" title="' + esc(k.hwid) + '">' + esc(shortHwid(k.hwid)) + '</span>' : '<span style="color:var(--dim)">—</span>';
+      const exp = k.expiresAt ? fmtDate(k.expiresAt) : (k.durationDays === 0 && k.activatedAt ? 'Never' : '—');
+      const acts = [
+        '<button class="btn ghost" data-act="copy" data-key="' + esc(k.key) + '">Copy</button>',
+        k.state === 'revoked'
+          ? '<button class="btn ghost" data-act="unrevoke" data-id="' + k.id + '">Restore</button>'
+          : '<button class="btn ghost" data-act="revoke" data-id="' + k.id + '">Revoke</button>',
+        k.activatedAt ? '<button class="btn ghost" data-act="reset" data-id="' + k.id + '">Reset</button>' : '',
+        '<button class="btn ghost danger" data-act="delete" data-id="' + k.id + '">Delete</button>'
+      ].join('');
+      return '<tr>' +
+        '<td><span class="k">' + esc(k.key) + '</span></td>' +
+        '<td><span class="badge ' + k.state + '">' + k.state + '</span></td>' +
+        '<td class="note" title="' + esc(k.note) + '">' + (k.note ? esc(k.note) : '<span style="color:var(--dim)">—</span>') + '</td>' +
+        '<td class="num">' + fmtDur(k.durationDays) + '</td>' +
+        '<td>' + hw + '</td>' +
+        '<td class="num">' + exp + '</td>' +
+        '<td><div class="acts">' + acts + '</div></td>' +
+      '</tr>';
+    }).join('');
+  }
+
+  async function refresh() {
+    try {
+      const [stats, list] = await Promise.all([
+        api('/api/admin/stats'),
+        api('/api/admin/keys?status=' + encodeURIComponent(state.status) + '&q=' + encodeURIComponent(state.q))
+      ]);
+      $('s-total').textContent = stats.stats.total;
+      $('s-unused').textContent = stats.stats.unused;
+      $('s-active').textContent = stats.stats.active;
+      $('s-expired').textContent = stats.stats.expired;
+      $('s-revoked').textContent = stats.stats.revoked;
+      state.keys = list.keys;
+      setConn(true);
+      render();
+    } catch (err) {
+      if (err.message !== 'unauthorized') setConn(false, 'Server unreachable');
+    }
+  }
+
+  async function unlock(prefill) {
+    const v = (typeof prefill === 'string' ? prefill : $('secret').value).trim();
+    if (!v) return;
+    store.secret = v;
+    try {
+      await refresh();
+      if (!store.secret) return;
+      $('gate').style.display = 'none';
+      $('main').classList.add('on');
+      $('signout').style.display = '';
+      $('secret').value = '';
+      clearInterval(state.timer);
+      state.timer = setInterval(refresh, 15000);
+    } catch (err) { /* locked() handled it */ }
+  }
+
+  $('unlock').addEventListener('click', unlock);
+  $('secret').addEventListener('keydown', (e) => { if (e.key === 'Enter') unlock(); });
+  $('signout').addEventListener('click', () => { clearInterval(state.timer); locked(); });
+  $('reload').addEventListener('click', refresh);
+
+  $('q').addEventListener('input', (e) => { state.q = e.target.value.trim(); clearTimeout(state._qt); state._qt = setTimeout(refresh, 180); });
+  $('tabs').addEventListener('click', (e) => {
+    const b = e.target.closest('.tab'); if (!b) return;
+    state.status = b.dataset.st;
+    document.querySelectorAll('.tab').forEach((t) => t.classList.toggle('on', t === b));
+    refresh();
+  });
+
+  $('f-create').addEventListener('click', async () => {
+    const btn = $('f-create');
+    const days = $('f-days').value;
+    const count = Math.max(1, Math.min(50, parseInt($('f-count').value, 10) || 1));
+    const note = $('f-note').value.trim();
+    btn.disabled = true; btn.textContent = 'Generating…';
+    try {
+      const out = await api('/api/admin/keys', { method: 'POST', body: { type: days, count: count, note: note } });
+      const keys = out.created.map((k) => k.key);
+      $('fresh-title').textContent = keys.length === 1 ? 'New key  ·  ' + fmtDur(out.created[0].durationDays) : keys.length + ' new keys  ·  ' + fmtDur(out.created[0].durationDays);
+      $('fresh-keys').textContent = keys.join('\n');
+      $('fresh').classList.add('on');
+      $('fresh-copy').dataset.keys = keys.join('\n');
+      $('f-note').value = '';
+      $('f-count').value = '1';
+      await refresh();
+      toast(keys.length === 1 ? 'Key generated' : keys.length + ' keys generated');
+    } catch (err) { if (err.message !== 'unauthorized') toast(err.message); }
+    btn.disabled = false; btn.textContent = 'Generate key';
+  });
+  $('fresh-copy').addEventListener('click', async (e) => {
+    try { await navigator.clipboard.writeText(e.target.dataset.keys || ''); toast('Copied'); } catch (err) { toast('Copy failed'); }
+  });
+
+  $('rows').addEventListener('click', async (e) => {
+    const b = e.target.closest('button'); if (!b) return;
+    const act = b.dataset.act;
+    try {
+      if (act === 'copy') {
+        try { await navigator.clipboard.writeText(b.dataset.key); toast('Key copied'); } catch (err) { toast(b.dataset.key); }
+        return;
+      }
+      if (act === 'revoke') { await api('/api/admin/keys/' + b.dataset.id + '/revoke', { method: 'POST', body: {} }); toast('Key revoked'); }
+      if (act === 'unrevoke') { await api('/api/admin/keys/' + b.dataset.id + '/unrevoke', { method: 'POST', body: {} }); toast('Key restored'); }
+      if (act === 'reset') { await api('/api/admin/keys/' + b.dataset.id + '/reset', { method: 'POST', body: {} }); toast('Device lock cleared'); }
+      if (act === 'delete') {
+        if (!confirm('Delete this key permanently?')) return;
+        await api('/api/admin/keys/' + b.dataset.id, { method: 'DELETE' });
+        toast('Key deleted');
+      }
+      await refresh();
+    } catch (err) { if (err.message !== 'unauthorized') toast(err.message); }
+  });
+
+  // auto-unlock if a stored secret works
+  if (store.secret) unlock(store.secret);
+})();
+</script>
+</body>
+</html>

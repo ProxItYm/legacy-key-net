@@ -19,7 +19,7 @@ jobs:
           DB_GIST: 90d21085a270d255e8c98c2f8e28e40e
           PTR_GIST: 8a3a677db0523373244a8f69fe45aad4
         run: |
-          set -u
+          set +e
           mkdir -p data
           gh api /gists/$DB_GIST > /tmp/gist.json
           jq -r '.files["keys.json"].content' /tmp/gist.json > data/keys.json
@@ -28,6 +28,9 @@ jobs:
           export TRUST_PROXY=1
           node server.js > server.log 2>&1 &
           echo $! > server.pid
+          sleep 2
+          echo '--- server.log:'; cat server.log
+          curl -fsS --max-time 5 http://127.0.0.1:8787/health; echo
           curl -fsSL -o /tmp/cloudflared https://github.com/cloudflare/cloudflared/releases/latest/download/cloudflared-linux-amd64
           chmod +x /tmp/cloudflared
           URL=""
@@ -51,17 +54,19 @@ jobs:
             else
               echo "tunnel url not found"
             fi
+            return 0
           }
           start_tunnel
           LAST=""
           END=$(( $(date +%s) + 345*60 ))
           while [ "$(date +%s)" -lt $END ]; do
             if ! curl -fsS --max-time 3 http://127.0.0.1:8787/health >/dev/null 2>&1; then
-              kill "$(cat server.pid)" 2>/dev/null
+              PID=$(cat server.pid 2>/dev/null); if [ -n "$PID" ]; then kill $PID 2>/dev/null || true; fi
               node server.js >> server.log 2>&1 &
               echo $! > server.pid
+              sleep 2
             fi
-            if ! kill -0 "$(cat /tmp/cf.pid)" 2>/dev/null; then
+            if ! kill -0 "$(cat /tmp/cf.pid 2>/dev/null)" 2>/dev/null; then
               start_tunnel
             fi
             H=$(sha1sum data/keys.json | cut -d' ' -f1)
@@ -70,5 +75,6 @@ jobs:
             fi
             sleep 8
           done
-          kill "$(cat server.pid)" 2>/dev/null
-          kill "$(cat /tmp/cf.pid)" 2>/dev/null
+          PID=$(cat server.pid 2>/dev/null); if [ -n "$PID" ]; then kill $PID 2>/dev/null || true; fi
+          PID=$(cat /tmp/cf.pid 2>/dev/null); if [ -n "$PID" ]; then kill $PID 2>/dev/null || true; fi
+          exit 0

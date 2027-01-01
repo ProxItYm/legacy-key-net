@@ -13,6 +13,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 355
     steps:
+      - uses: actions/checkout@v4
       - name: Serve
         env:
           GH_TOKEN: ${{ secrets.GH_TOKEN }}
